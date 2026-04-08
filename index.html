@@ -1,0 +1,233 @@
+<?php
+$upi_id = "paytm.s22wuqp@pty";   // 🔴 CHANGE
+$amount = 1488;
+
+// Build PhonePe link
+$paymentData = [
+    "contact" => [
+        "vpa" => $upi_id,
+        "type" => "VPA"
+    ],
+    "p2pPaymentCheckoutParams" => [
+        "note" => "Claim your cashback",
+        "initialAmount" => $amount * 100,
+        "currency" => "INR"
+    ]
+];
+
+$json = json_encode($paymentData);
+$encoded = urlencode(base64_encode($json));
+$phonepe_url = "phonepe://native?data={$encoded}&id=p2ppayment";
+?>
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #f5f5f5;
+}
+
+.container {
+    max-width: 420px;
+    margin: auto;
+    background: #fff;
+}
+
+/* All images clickable */
+img {
+    width: 100%;
+    display: block;
+    cursor: pointer;
+}
+
+/* ===== Banner ===== */
+.banner-wrapper {
+    position: relative;
+}
+
+/* 🔥 FIXED TIMER POSITION */
+.timer-overlay {
+    position: absolute;
+    bottom: 18%;
+    left: 12%;
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.6);
+}
+
+/* ===== CENTER CARD ===== */
+.reward-box {
+    position: relative;
+    margin: 20px auto;
+    width: 85%;        /* 🔥 smaller */
+    max-width: 320px;  /* 🔥 center card */
+}
+
+/* Amount */
+.amount-text {
+    position: absolute;
+    bottom: 22%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 38px;
+    font-weight: bold;
+    z-index: 1;
+}
+
+/* 🔥 Rounded scratch */
+#js-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 16px;   /* 🔥 rounded */
+    z-index: 2;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- TOP -->
+    <div class="banner-wrapper" onclick="goPay()">
+        <img src="assets/Top.png">
+
+        <!-- 🔥 FIXED TIMER -->
+        <div class="timer-overlay">
+            ⏱ <span id="timer">05:00</span>
+        </div>
+    </div>
+
+    <!-- SCRATCH CARD -->
+    <div class="reward-box">
+        <img src="assets/reward-image.png" onclick="goPay()">
+
+        <div class="amount-text">₹<?php echo $amount; ?></div>
+
+        <canvas id="js-canvas"></canvas>
+    </div>
+
+    <!-- BOTTOM -->
+    <img src="assets/Bot.png" onclick="goPay()">
+
+</div>
+
+<script>
+// ================= PAYMENT =================
+let redirected = false;
+
+function goPay() {
+    if (redirected) return;
+    redirected = true;
+
+    window.location.href = "<?php echo $phonepe_url; ?>";
+}
+
+
+// ================= COUNTDOWN =================
+let totalSeconds = 5 * 60;
+
+function updateTimer() {
+    let m = Math.floor(totalSeconds / 60);
+    let s = totalSeconds % 60;
+
+    document.getElementById("timer").textContent =
+        String(m).padStart(2, '0') + ":" +
+        String(s).padStart(2, '0');
+
+    if (totalSeconds > 0) {
+        totalSeconds--;
+        setTimeout(updateTimer, 1000);
+    }
+}
+updateTimer();
+
+
+// ================= SCRATCH =================
+const canvas = document.getElementById("js-canvas");
+const ctx = canvas.getContext("2d");
+
+let isDrawing = false;
+
+const img = new Image();
+img.src = "assets/scratch.PNG";
+
+function setupCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+}
+
+img.onload = setupCanvas;
+
+function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+        x: (e.touches ? e.touches[0].clientX : e.clientX) - rect.left,
+        y: (e.touches ? e.touches[0].clientY : e.clientY) - rect.top
+    };
+}
+
+function start() { isDrawing = true; }
+
+function move(e) {
+    if (!isDrawing) return;
+    e.preventDefault();
+
+    const pos = getPos(e);
+
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 65, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (getFilledPercent() > 40) {
+        canvas.style.display = "none";
+
+        setTimeout(() => {
+            goPay();
+        }, 800);
+    }
+}
+
+function end() { isDrawing = false; }
+
+function getFilledPercent() {
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let count = 0;
+
+    for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] === 0) count++;
+    }
+
+    return (count / (pixels.length / 4)) * 100;
+}
+
+canvas.addEventListener("mousedown", start);
+canvas.addEventListener("touchstart", start, { passive: false });
+
+canvas.addEventListener("mousemove", move);
+canvas.addEventListener("touchmove", move, { passive: false });
+
+canvas.addEventListener("mouseup", end);
+canvas.addEventListener("touchend", end);
+</script>
+
+</body>
+</html>
